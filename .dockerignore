@@ -1,0 +1,7 @@
+**/node_modules
+**/target
+**/dist
+**/dist_keycloak
+.env
+.git
+docs

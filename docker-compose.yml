@@ -52,7 +52,9 @@ services:
       context: .
       dockerfile: keycloak/Dockerfile
     image: keycloak-legacy-auth/keycloak:dev
-    # start-dev: sem cache de tema (edite os .ftl/.css e dê F5) e realm importado no 1º start
+    # start-dev: modo desenvolvimento; realm importado no 1º start.
+    # O tema de login (React) vem compilado no .jar: para editar a tela use
+    # "npm run dev" em keycloak-theme/ (ver README).
     command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
@@ -85,9 +87,6 @@ services:
       MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-common}
     ports:
       - "8080:8080"
-    volumes:
-      # tema montado como volume: alterações aparecem sem rebuild
-      - ./keycloak/themes/meu-tema:/opt/keycloak/themes/meu-tema:ro
     depends_on:
       keycloak-db:
         condition: service_healthy

@@ -57,29 +57,76 @@ Também é possível entrar com o e-mail (`maria@exemplo.com`).
 │       ├── IdpLinkSameUserAuthenticator.java      # trava de segurança do vínculo Microsoft
 │       └── DataSourceRegistry.java                # pool de conexões (HikariCP)
 ├── keycloak/
-│   ├── Dockerfile                  # compila o plugin e monta a imagem do Keycloak
-│   ├── realm/meu-realm-realm.json  # realm importado no 1º start (client, roles, federation)
-│   └── themes/meu-tema/login/      # A TELA DE LOGIN
-│       ├── template.ftl            # layout de todas as telas (login, reset, erro...)
-│       ├── login.ftl               # formulário de login
-│       ├── resources/css/login.css # visual: troque as variáveis em :root
-│       ├── resources/img/logo.svg  # seu logo
-│       └── messages/               # textos pt-BR / en
+│   ├── Dockerfile                  # compila o plugin e o tema e monta a imagem do Keycloak
+│   └── realm/meu-realm-realm.json  # realm importado no 1º start (client, roles, federation)
+├── keycloak-theme/                 # A TELA DE LOGIN, em React (Keycloakify)
+│   ├── vite.config.ts              # nome do tema (meu-tema) e geração do .jar
+│   └── src/
+│       ├── login/KcPage.tsx        # escolhe a página React para cada tela do Keycloak
+│       ├── login/Template.tsx      # layout de todas as telas (painel da marca, idioma, alertas)
+│       ├── login/pages/Login.tsx   # formulário de login + botões Google/Microsoft
+│       ├── login/login.css         # visual: troque as variáveis em :root
+│       ├── login/i18n.ts           # textos pt-BR / en
+│       ├── login/mocks.ts          # dados falsos para desenvolver sem Keycloak
+│       └── assets/logo.svg         # seu logo
 └── spring-app/                     # Spring Boot 3.3.3 (oauth2Login)
 ```
 
-## Customizar a tela de login
+## Customizar a tela de login (React)
 
-O `docker-compose` monta `keycloak/themes/meu-tema` como volume, com o Keycloak em modo dev
-(sem cache de tema). Edite o `.ftl` ou o `.css` e recarregue a página com F5. Não precisa rebuild.
+A tela é um app React 18 + TypeScript feito com [Keycloakify](https://www.keycloakify.dev) 11.
+O Keycloakify transforma o React num tema comum do Keycloak (`meu-tema.jar`). O Keycloak
+continua fazendo o login: o formulário posta para o próprio Keycloak, sem senha passando pelo seu app.
 
-- **Cores, fonte e cantos:** variáveis no topo de `resources/css/login.css`.
-- **Logo:** substitua `resources/img/logo.svg`.
-- **Textos:** `messages/messages_pt_BR.properties`. Qualquer chave padrão do Keycloak pode ser sobrescrita aqui.
-- **HTML:** `login.ftl` (formulário) e `template.ftl` (layout com o painel da marca).
-  No formulário, mantenha `action="${url.loginAction}"`, `method="post"` e os campos `username`, `password` e `credentialId`.
-- As outras telas (esqueci a senha, nova senha, erro, sessão expirada) vêm do tema `base`
-  e já usam o seu `template.ftl` e o seu CSS.
+### Desenvolver (sem Keycloak, com hot reload)
+
+```bash
+cd keycloak-theme && npm install
+```
+```bash
+cd keycloak-theme && npm run dev
+```
+
+Abra http://localhost:5173. A página usa dados falsos (`src/login/mocks.ts`). Para ver outras telas e situações:
+
+| URL | Mostra |
+|---|---|
+| `/?page=login.ftl` | login (padrão) |
+| `/?page=login.ftl&cenario=erro` | senha errada |
+| `/?page=login.ftl&cenario=inativo` | usuário desativado |
+| `/?page=login.ftl&cenario=vincular` | vínculo de conta Microsoft (pede a senha) |
+| `/?page=login-reset-password.ftl` | esqueci a senha |
+| `/?page=login-update-password.ftl` | nova senha |
+| `/?page=error.ftl` | erro |
+
+- **Cores, fonte e cantos:** variáveis no topo de `src/login/login.css`.
+- **Logo:** substitua `src/assets/logo.svg`.
+- **Textos:** `src/login/i18n.ts`. Qualquer chave padrão do Keycloak pode ser sobrescrita ali.
+- **Login:** `src/login/pages/Login.tsx`. Mantenha `action={url.loginAction}`, `method="post"`
+  e os campos `username`, `password` e `credentialId`.
+- **Outras telas** (esqueci a senha, nova senha, erro...) usam as páginas prontas do
+  Keycloakify com o seu `Template.tsx` e o seu CSS. Para personalizar uma delas:
+  `npx keycloakify eject-page`, e adicione um `case` em `KcPage.tsx`.
+
+### Gerar o tema e aplicar no Keycloak
+
+O `docker compose up --build` já faz tudo: o `keycloak/Dockerfile` roda `npm run build-keycloak-theme`
+e copia `meu-tema.jar` para `/opt/keycloak/providers/`. Depois de mudar o tema:
+
+```bash
+docker compose up -d --build keycloak
+```
+
+Para gerar o `.jar` fora do Docker (requer Node 20+ e Maven):
+
+```bash
+cd keycloak-theme && npm run build-keycloak-theme
+```
+
+Sai em `keycloak-theme/dist_keycloak/meu-tema.jar`.
+
+> Diferente do tema FreeMarker antigo, o tema não é mais montado como volume: para ver a mudança
+> no Keycloak de verdade é preciso rebuild. Para o dia a dia, use o `npm run dev`.
 
 ## Senhas: BCrypt
 
@@ -228,6 +275,9 @@ cd legacy-user-spi && mvn test
 ```
 ```bash
 cd spring-app && mvn test
+```
+```bash
+cd keycloak-theme && npx tsc --noEmit
 ```
 
 ## Produção: checklist
