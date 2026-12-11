@@ -1,0 +1,112 @@
+# Ambiente de DESENVOLVIMENTO completo:
+#   http://localhost:8081  -> app Spring Boot
+#   http://localhost:8080  -> Keycloak (admin / admin)
+#   http://localhost:8025  -> Mailpit (e-mails de "esqueci minha senha")
+#   localhost:5433         -> Postgres do banco LEGADO (usuarios)
+
+name: keycloak-legacy-auth
+
+services:
+
+  # ---------------------------------------------------------- banco legado
+  legacy-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: legado
+      POSTGRES_USER: legado
+      POSTGRES_PASSWORD: legado
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./legacy-db/init:/docker-entrypoint-initdb.d:ro
+      - legacy-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U legado -d legado"]
+      interval: 5s
+      retries: 20
+
+  # ------------------------------------------- banco interno do Keycloak
+  keycloak-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak}
+    volumes:
+      - keycloak-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      retries: 20
+
+  # --------------------------------------------- servidor de e-mail fake
+  mailpit:
+    image: axllent/mailpit:v1
+    ports:
+      - "8025:8025"   # interface web
+      - "1025:1025"   # SMTP
+
+  # ------------------------------------------------------------- keycloak
+  keycloak:
+    build:
+      context: .
+      dockerfile: keycloak/Dockerfile
+    image: keycloak-legacy-auth/keycloak:dev
+    # start-dev: sem cache de tema (edite os .ftl/.css e dê F5) e realm importado no 1º start
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak}
+      # URL pública (navegador) + endpoints internos acessíveis por http://keycloak:8080
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_LOG_LEVEL: info,com.exemplo.legacy:debug
+      # variáveis usadas no realm import (keycloak/realm/meu-realm.json)
+      LEGACY_DB_URL: jdbc:postgresql://legacy-db:5432/legado
+      LEGACY_DB_USER: keycloak_reader
+      LEGACY_DB_PASSWORD: ${LEGACY_DB_PASSWORD:-keycloak_reader}
+      MINHA_APP_CLIENT_SECRET: ${MINHA_APP_CLIENT_SECRET:-dev-secret-troque-em-producao}
+      APP_URL: http://localhost:8081
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+    ports:
+      - "8080:8080"
+    volumes:
+      # tema montado como volume: alterações aparecem sem rebuild
+      - ./keycloak/themes/meu-tema:/opt/keycloak/themes/meu-tema:ro
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+      legacy-db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  # ------------------------------------------------------ app spring boot
+  spring-app:
+    build: ./spring-app
+    image: keycloak-legacy-auth/spring-app:dev
+    environment:
+      KEYCLOAK_PUBLIC_URL: http://localhost:8080      # usado pelo navegador
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080     # usado pelo app (rede do docker)
+      KEYCLOAK_CLIENT_SECRET: ${MINHA_APP_CLIENT_SECRET:-dev-secret-troque-em-producao}
+    ports:
+      - "8081:8081"
+    depends_on:
+      keycloak:
+        condition: service_healthy
+
+volumes:
+  legacy-db-data:
+  keycloak-db-data:

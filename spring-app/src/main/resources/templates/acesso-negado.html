@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Acesso negado')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container">
+    <h1>Acesso negado</h1>
+    <section class="card">
+        <p>Você não tem o perfil necessário para acessar esta página.</p>
+        <a class="btn" th:href="@{/perfil}">Voltar ao perfil</a>
+    </section>
+</main>
+</body>
+</html>

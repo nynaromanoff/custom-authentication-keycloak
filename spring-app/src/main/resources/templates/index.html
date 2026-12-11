@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Início')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container">
+    <section class="hero">
+        <h1>Spring Boot + Keycloak + banco legado</h1>
+        <p>O login acontece no Keycloak, com a tela customizada (tema <code>meu-tema</code>).
+           Usuários, senhas (BCrypt) e perfis vêm da tabela <code>usuarios</code> do banco legado.</p>
+        <div sec:authorize="!isAuthenticated()">
+            <a class="btn btn-lg" th:href="@{/oauth2/authorization/keycloak}">Entrar com a conta da empresa</a>
+            <p class="hint">Teste com <code>maria</code> (ADMIN) ou <code>joao</code> (USUARIO), senha <code>Senha@123</code>.</p>
+        </div>
+        <div sec:authorize="isAuthenticated()">
+            <a class="btn btn-lg" th:href="@{/perfil}">Ver meu perfil</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>

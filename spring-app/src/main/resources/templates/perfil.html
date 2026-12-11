@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Perfil')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container">
+    <h1>Meu perfil</h1>
+    <div class="grid">
+        <section class="card">
+            <h2>Dados do usuário</h2>
+            <dl>
+                <dt>Login</dt><dd id="login" th:text="${user.preferredUsername}">maria</dd>
+                <dt>Nome</dt><dd th:text="${user.fullName}">Maria Silva</dd>
+                <dt>E-mail</dt><dd th:text="${user.email}">maria@exemplo.com</dd>
+                <dt>ID no legado</dt><dd th:text="${user.getClaimAsString('legacy_id')}">1</dd>
+                <dt>Perfis</dt>
+                <dd><span class="badge" th:each="r : ${roles}" th:text="${r}">ROLE_USUARIO</span></dd>
+            </dl>
+        </section>
+        <section class="card">
+            <h2>Claims do ID token</h2>
+            <table>
+                <tr th:each="c : ${claims}">
+                    <th th:text="${c.key}">sub</th>
+                    <td th:text="${c.value}">…</td>
+                </tr>
+            </table>
+        </section>
+    </div>
+</main>
+</body>
+</html>

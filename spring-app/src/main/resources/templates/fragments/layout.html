@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · Minha App'">Minha App</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:fragment="navbar" class="navbar">
+    <a class="logo" th:href="@{/}">Minha App</a>
+    <nav>
+        <a th:href="@{/}">Início</a>
+        <a sec:authorize="isAuthenticated()" th:href="@{/perfil}">Perfil</a>
+        <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin}">Admin</a>
+        <a sec:authorize="isAuthenticated()" th:href="@{/api/me}">API /me</a>
+    </nav>
+    <div class="session">
+        <span sec:authorize="isAuthenticated()" class="who">
+            Olá, <strong sec:authentication="principal.givenName">usuário</strong>
+        </span>
+        <form sec:authorize="isAuthenticated()" th:action="@{/logout}" method="post">
+            <button type="submit" class="btn btn-outline">Sair</button>
+        </form>
+        <a sec:authorize="!isAuthenticated()" class="btn" th:href="@{/oauth2/authorization/keycloak}">Entrar</a>
+    </div>
+</header>
+</body>
+</html>

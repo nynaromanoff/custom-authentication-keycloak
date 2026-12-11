@@ -1,0 +1,47 @@
+server:
+  port: 8081
+  servlet:
+    session:
+      cookie:
+        name: APPSESSION   # evita conflito com cookies do Keycloak em localhost
+
+app:
+  keycloak:
+    # URL que o NAVEGADOR usa (tela de login, logout, "iss" dos tokens)
+    public-url: ${KEYCLOAK_PUBLIC_URL:http://localhost:8080}
+    # URL que o APP usa para trocar o code por token (em docker: http://keycloak:8080)
+    internal-url: ${KEYCLOAK_INTERNAL_URL:http://localhost:8080}
+    realm: meu-realm
+
+spring:
+  application:
+    name: spring-app
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak:
+            client-id: minha-app
+            client-secret: ${KEYCLOAK_CLIENT_SECRET:dev-secret-troque-em-producao}
+            client-name: Keycloak
+            authorization-grant-type: authorization_code
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+            scope: openid,profile,email
+        provider:
+          keycloak:
+            # Endpoints explícitos (em vez de issuer-uri) para o app funcionar tanto
+            # rodando local quanto dentro do docker, onde "localhost:8080" não é o Keycloak.
+            authorization-uri: ${app.keycloak.public-url}/realms/${app.keycloak.realm}/protocol/openid-connect/auth
+            token-uri: ${app.keycloak.internal-url}/realms/${app.keycloak.realm}/protocol/openid-connect/token
+            jwk-set-uri: ${app.keycloak.internal-url}/realms/${app.keycloak.realm}/protocol/openid-connect/certs
+            user-name-attribute: preferred_username
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+logging:
+  level:
+    org.springframework.security: INFO

@@ -1,0 +1,30 @@
+:root { --primary:#2563eb; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --bg:#f8fafc; }
+* { box-sizing: border-box; }
+body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--text); background:var(--bg); }
+code { background:#e2e8f0; padding:.1rem .35rem; border-radius:4px; font-size:.9em; }
+.navbar { display:flex; align-items:center; gap:2rem; padding:.9rem 2rem; background:#0f172a; color:#fff; }
+.navbar a { color:#cbd5e1; text-decoration:none; }
+.navbar a:hover { color:#fff; }
+.navbar .logo { color:#fff; font-weight:700; font-size:1.1rem; }
+.navbar nav { display:flex; gap:1.25rem; flex:1; }
+.session { display:flex; align-items:center; gap:1rem; }
+.session form { margin:0; }
+.container { max-width:1100px; margin:0 auto; padding:2rem; }
+.hero { padding:3rem 0; max-width:720px; }
+.hero h1 { font-size:2.25rem; margin:0 0 1rem; letter-spacing:-.02em; }
+.hero p { font-size:1.1rem; line-height:1.6; color:#334155; }
+.hint { font-size:.95rem !important; color:var(--muted) !important; }
+.btn { display:inline-block; background:var(--primary); color:#fff !important; border:1px solid var(--primary); padding:.55rem 1.1rem; border-radius:8px; font:inherit; font-weight:600; cursor:pointer; text-decoration:none; }
+.btn-lg { padding:.8rem 1.5rem; font-size:1.05rem; margin-top:1rem; }
+.btn-outline { background:transparent; border-color:#475569; color:#e2e8f0 !important; }
+.grid { display:grid; grid-template-columns: 1fr 1.6fr; gap:1.5rem; align-items:start; }
+.card { background:#fff; border:1px solid var(--border); border-radius:12px; padding:1.5rem; overflow:auto; }
+.card h2 { margin-top:0; font-size:1.1rem; }
+dl { display:grid; grid-template-columns:auto 1fr; gap:.6rem 1rem; margin:0; }
+dt { color:var(--muted); }
+dd { margin:0; font-weight:500; }
+.badge { display:inline-block; background:#dbeafe; color:#1e40af; padding:.15rem .55rem; border-radius:999px; font-size:.8rem; margin-right:.3rem; }
+table { border-collapse:collapse; width:100%; font-size:.85rem; }
+th, td { text-align:left; padding:.4rem .5rem; border-bottom:1px solid var(--border); vertical-align:top; word-break:break-all; }
+th { color:var(--muted); font-weight:500; white-space:nowrap; }
+@media (max-width: 800px) { .grid { grid-template-columns:1fr; } .navbar { flex-wrap:wrap; gap:1rem; } }

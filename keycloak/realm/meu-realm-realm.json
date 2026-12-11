@@ -1,0 +1,124 @@
+{
+  "realm": "meu-realm",
+  "displayName": "Minha Empresa",
+  "enabled": true,
+  "loginTheme": "meu-tema",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["pt-BR", "en"],
+  "defaultLocale": "pt-BR",
+
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "rememberMe": true,
+  "verifyEmail": false,
+  "editUsernameAllowed": false,
+
+  "passwordPolicy": "length(8) and maxLength(64) and upperCase(1) and digits(1) and notUsername",
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "accessTokenLifespan": 300,
+
+  "smtpServer": {
+    "host": "${env.SMTP_HOST:mailpit}",
+    "port": "${env.SMTP_PORT:1025}",
+    "from": "no-reply@exemplo.com",
+    "fromDisplayName": "Minha Empresa"
+  },
+
+  "roles": {
+    "realm": [
+      { "name": "ADMIN",   "description": "Administrador (perfil ADMIN do banco legado)" },
+      { "name": "USUARIO", "description": "Usuário comum (perfil USUARIO do banco legado)" }
+    ]
+  },
+
+  "scopeMappings": [
+    { "client": "minha-app", "roles": ["ADMIN", "USUARIO"] }
+  ],
+
+  "clients": [
+    {
+      "clientId": "minha-app",
+      "name": "Minha Aplicação Spring",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${env.MINHA_APP_CLIENT_SECRET:dev-secret-troque-em-producao}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "rootUrl": "${env.APP_URL:http://localhost:8081}",
+      "baseUrl": "/",
+      "redirectUris": ["/login/oauth2/code/keycloak"],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${env.APP_URL:http://localhost:8081}/*"
+      },
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "basic", "email"],
+      "optionalClientScopes": ["offline_access"],
+      "protocolMappers": [
+        {
+          "name": "realm roles no id token",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "legacyId",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "legacyId",
+            "claim.name": "legacy_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+
+  "components": {
+    "org.keycloak.storage.UserStorageProvider": [
+      {
+        "name": "Banco legado",
+        "providerId": "legacy-db",
+        "subComponents": {},
+        "config": {
+          "enabled": ["true"],
+          "priority": ["0"],
+          "cachePolicy": ["MAX_LIFESPAN"],
+          "maxLifespan": ["300000"],
+          "jdbcUrl": ["${env.LEGACY_DB_URL:jdbc:postgresql://legacy-db:5432/legado}"],
+          "dbUser": ["${env.LEGACY_DB_USER:keycloak_reader}"],
+          "dbPassword": ["${env.LEGACY_DB_PASSWORD:keycloak_reader}"],
+          "maxPoolSize": ["10"],
+          "bcryptCost": ["12"]
+        }
+      }
+    ]
+  }
+}

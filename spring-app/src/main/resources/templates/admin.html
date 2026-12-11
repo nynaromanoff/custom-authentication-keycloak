@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Admin')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container">
+    <h1>Área administrativa</h1>
+    <section class="card">
+        <p>Só usuários com o perfil <strong>ADMIN</strong> na tabela <code>usuario_perfis</code> do legado chegam aqui.</p>
+    </section>
+</main>
+</body>
+</html>
