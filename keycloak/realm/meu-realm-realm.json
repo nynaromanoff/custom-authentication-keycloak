@@ -26,8 +26,8 @@
   "accessTokenLifespan": 300,
 
   "smtpServer": {
-    "host": "${env.SMTP_HOST:mailpit}",
-    "port": "${env.SMTP_PORT:1025}",
+    "host": "${SMTP_HOST:mailpit}",
+    "port": "${SMTP_PORT:1025}",
     "from": "no-reply@exemplo.com",
     "fromDisplayName": "Minha Empresa"
   },
@@ -38,6 +38,73 @@
       { "name": "USUARIO", "description": "Usuário comum (perfil USUARIO do banco legado)" }
     ]
   },
+
+  "authenticationFlows": [
+    {
+      "alias": "social-vincular-automatico",
+      "description": "1º login social: só para usuários que já existem no legado (mesmo e-mail). Vincula automaticamente. Usado por IdPs que garantem e-mail verificado (Google).",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "idp-detect-existing-broker-user", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false },
+        { "authenticator": "idp-auto-link", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 20, "userSetupAllowed": false }
+      ]
+    },
+    {
+      "alias": "social-confirmar-senha",
+      "description": "1º login social: só para usuários que já existem no legado (mesmo e-mail) e que confirmam a senha atual uma vez. Usado por IdPs cujo e-mail não é garantido (Microsoft).",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "idp-detect-existing-broker-user", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false },
+        { "authenticator": "idp-username-password-form", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 20, "userSetupAllowed": false },
+        { "authenticator": "legacy-idp-link-same-user", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 30, "userSetupAllowed": false }
+      ]
+    }
+  ],
+
+  "identityProviders": [
+    {
+      "alias": "google",
+      "displayName": "Google",
+      "providerId": "google",
+      "enabled": "${GOOGLE_ENABLED:false}",
+      "trustEmail": true,
+      "storeToken": false,
+      "linkOnly": false,
+      "hideOnLogin": false,
+      "firstBrokerLoginFlowAlias": "social-vincular-automatico",
+      "config": {
+        "clientId": "${GOOGLE_CLIENT_ID:configure-GOOGLE_CLIENT_ID}",
+        "clientSecret": "${GOOGLE_CLIENT_SECRET:configure-GOOGLE_CLIENT_SECRET}",
+        "defaultScope": "openid profile email",
+        "hostedDomain": "${GOOGLE_HOSTED_DOMAIN:}",
+        "syncMode": "IMPORT",
+        "guiOrder": "1"
+      }
+    },
+    {
+      "alias": "microsoft",
+      "displayName": "Microsoft (Outlook)",
+      "providerId": "microsoft",
+      "enabled": "${MICROSOFT_ENABLED:false}",
+      "trustEmail": false,
+      "storeToken": false,
+      "linkOnly": false,
+      "hideOnLogin": false,
+      "firstBrokerLoginFlowAlias": "social-confirmar-senha",
+      "config": {
+        "clientId": "${MICROSOFT_CLIENT_ID:configure-MICROSOFT_CLIENT_ID}",
+        "clientSecret": "${MICROSOFT_CLIENT_SECRET:configure-MICROSOFT_CLIENT_SECRET}",
+        "tenantId": "${MICROSOFT_TENANT_ID:common}",
+        "defaultScope": "openid profile email User.Read",
+        "syncMode": "IMPORT",
+        "guiOrder": "2"
+      }
+    }
+  ],
 
   "scopeMappings": [
     { "client": "minha-app", "roles": ["ADMIN", "USUARIO"] }
@@ -51,19 +118,19 @@
       "protocol": "openid-connect",
       "publicClient": false,
       "clientAuthenticatorType": "client-secret",
-      "secret": "${env.MINHA_APP_CLIENT_SECRET:dev-secret-troque-em-producao}",
+      "secret": "${MINHA_APP_CLIENT_SECRET:dev-secret-troque-em-producao}",
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "fullScopeAllowed": false,
-      "rootUrl": "${env.APP_URL:http://localhost:8081}",
+      "rootUrl": "${APP_URL:http://localhost:8081}",
       "baseUrl": "/",
       "redirectUris": ["/login/oauth2/code/keycloak"],
       "webOrigins": ["+"],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "${env.APP_URL:http://localhost:8081}/*"
+        "post.logout.redirect.uris": "${APP_URL:http://localhost:8081}/*"
       },
       "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "basic", "email"],
       "optionalClientScopes": ["offline_access"],
@@ -112,9 +179,9 @@
           "priority": ["0"],
           "cachePolicy": ["MAX_LIFESPAN"],
           "maxLifespan": ["300000"],
-          "jdbcUrl": ["${env.LEGACY_DB_URL:jdbc:postgresql://legacy-db:5432/legado}"],
-          "dbUser": ["${env.LEGACY_DB_USER:keycloak_reader}"],
-          "dbPassword": ["${env.LEGACY_DB_PASSWORD:keycloak_reader}"],
+          "jdbcUrl": ["${LEGACY_DB_URL:jdbc:postgresql://legacy-db:5432/legado}"],
+          "dbUser": ["${LEGACY_DB_USER:keycloak_reader}"],
+          "dbPassword": ["${LEGACY_DB_PASSWORD:keycloak_reader}"],
           "maxPoolSize": ["10"],
           "bcryptCost": ["12"]
         }

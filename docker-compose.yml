@@ -74,6 +74,15 @@ services:
       APP_URL: http://localhost:8081
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
+      # login social (ver README: "Login com Google e Microsoft")
+      GOOGLE_ENABLED: ${GOOGLE_ENABLED:-false}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_HOSTED_DOMAIN: ${GOOGLE_HOSTED_DOMAIN:-}
+      MICROSOFT_ENABLED: ${MICROSOFT_ENABLED:-false}
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-common}
     ports:
       - "8080:8080"
     volumes:

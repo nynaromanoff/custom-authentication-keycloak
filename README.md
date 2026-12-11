@@ -1,6 +1,6 @@
 # Spring Boot 3.3.3 + Keycloak 26.8.2 + banco legado PostgreSQL
 
-Login com **tela customizada** no Keycloak. Os **usuários, as senhas (BCrypt) e os perfis**
+Login com **tela customizada** no Keycloak, com usuário e senha ou com **Google / Microsoft (Outlook)**. Os **usuários, as senhas (BCrypt) e os perfis**
 continuam no banco legado: o Keycloak consulta esse banco por um plugin (User Storage SPI).
 
 ```
@@ -54,6 +54,7 @@ Também é possível entrar com o e-mail (`maria@exemplo.com`).
 │       ├── LegacyUserAdapter.java                 # usuário do legado visto pelo Keycloak
 │       ├── LegacyUserRepository.java              # TODO o SQL do legado fica aqui
 │       ├── BcryptPasswordHasher.java              # hash de senha
+│       ├── IdpLinkSameUserAuthenticator.java      # trava de segurança do vínculo Microsoft
 │       └── DataSourceRegistry.java                # pool de conexões (HikariCP)
 ├── keycloak/
 │   ├── Dockerfile                  # compila o plugin e monta a imagem do Keycloak
@@ -127,6 +128,82 @@ O que fica em cada lugar:
 | perfis | legado, tabela `usuario_perfis` → realm roles |
 | idioma escolhido, required actions, grupos/roles extras | banco do Keycloak |
 
+## Login com Google e Microsoft (Outlook)
+
+Os botões aparecem na tela de login quando o provedor está ligado no `.env`.
+Quem entra pelo Google ou pela Microsoft **é o mesmo usuário do legado**, com os mesmos perfis.
+O vínculo é feito pelo e-mail.
+
+| Situação | O que acontece |
+|---|---|
+| **Google**, e-mail existe no legado | vincula automaticamente e entra (o Google garante o e-mail verificado) |
+| **Microsoft**, 1º acesso, e-mail existe no legado | pede a **senha do legado uma vez** para confirmar o vínculo; depois entra direto |
+| E-mail **não** existe no legado | recusado: "Não encontramos um usuário cadastrado..." |
+| Usuário com `ativo = false` | bloqueado, como no login com senha |
+
+Por que a Microsoft pede a senha: contas Microsoft podem trazer um e-mail que não foi verificado.
+Vincular direto deixaria alguém criar uma conta Microsoft com o e-mail de outra pessoa e entrar como ela.
+O passo `legacy-idp-link-same-user` (do plugin) garante ainda que a senha digitada seja **do dono
+daquele e-mail**, e não de outro usuário. Sem ele, o fluxo padrão do Keycloak permitiria isso.
+
+Os fluxos ficam em Authentication › Flows: `social-vincular-automatico` (Google) e
+`social-confirmar-senha` (Microsoft).
+
+### 1. Google
+
+1. Abra o [Google Cloud Console](https://console.cloud.google.com/) › APIs e serviços › **Tela de consentimento OAuth**
+   e configure o app (tipo "Externo" ou "Interno" se for Google Workspace).
+2. Em **Credenciais › Criar credenciais › ID do cliente OAuth**, escolha "Aplicativo da Web".
+3. Em URIs de redirecionamento autorizados, informe:
+   `http://localhost:8080/realms/meu-realm/broker/google/endpoint`
+   (em produção: `https://login.suaempresa.com/realms/meu-realm/broker/google/endpoint`).
+4. No `.env`:
+   ```
+   GOOGLE_ENABLED=true
+   GOOGLE_CLIENT_ID=...apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=...
+   GOOGLE_HOSTED_DOMAIN=          # opcional: só aceita contas do seu Google Workspace
+   ```
+
+### 2. Microsoft (Outlook.com, Hotmail, Microsoft 365)
+
+1. Abra o [Microsoft Entra admin center](https://entra.microsoft.com/) › Identidade › Aplicativos › **Registros de aplicativo › Novo registro**.
+2. Em **Tipos de conta com suporte**, escolha:
+   - contas pessoais (Outlook/Hotmail) **e** corporativas → "Contas em qualquer diretório organizacional e contas Microsoft pessoais" → `MICROSOFT_TENANT_ID=common`
+   - só pessoais → `consumers`
+   - só a sua empresa → "Somente contas deste diretório" → `MICROSOFT_TENANT_ID=<ID do diretório (locatário)>`
+3. Em URI de redirecionamento (Web), informe: `http://localhost:8080/realms/meu-realm/broker/microsoft/endpoint`
+4. Em **Certificados e segredos › Novo segredo do cliente**, copie o **Valor**.
+5. No `.env`:
+   ```
+   MICROSOFT_ENABLED=true
+   MICROSOFT_CLIENT_ID=<ID do aplicativo (cliente)>
+   MICROSOFT_CLIENT_SECRET=<valor do segredo>
+   MICROSOFT_TENANT_ID=common
+   ```
+
+### 3. Aplicar
+
+O realm só é importado no **primeiro** start. Para reimportar com os provedores (isso apaga os dados do Keycloak, mas não o legado):
+
+```bash
+docker compose down
+```
+```bash
+docker volume rm keycloak-legacy-auth_keycloak-db-data
+```
+```bash
+docker compose up -d --build
+```
+
+Se o Keycloak já estiver em uso, configure pelo Admin Console em Identity providers › Google / Microsoft,
+escolhendo o *First login flow* `social-vincular-automatico` (Google) ou `social-confirmar-senha` (Microsoft).
+
+### Gerenciar vínculos
+
+Admin Console › Users › (usuário) › aba **Identity provider links**: mostra e remove vínculos.
+Os vínculos ficam no banco do Keycloak; o legado não muda.
+
 ## App Spring Boot
 
 - `oauth2Login` com **PKCE S256**: o usuário vai direto para a tela do Keycloak.
@@ -160,4 +237,6 @@ cd spring-app && mvn test
 - [ ] Use o SMTP real em Realm settings › Email.
 - [ ] Revise a política de senha e o brute force (Realm settings › Security defenses).
 - [ ] `KC_LOG_LEVEL` sem `debug`.
+- [ ] Nos consoles do Google e da Microsoft, troque as URIs de redirecionamento `localhost` pelo domínio real.
+- [ ] Google: publique a tela de consentimento (sai do modo "teste", que só aceita usuários listados).
 - [ ] Remova `legacy-db/init/02-seed.sql` (usuários de exemplo).
