@@ -1,0 +1,49 @@
+# Substitui o serviço "keycloak" do seu docker-compose.yml e adiciona "keycloak-config".
+# (Se você já tinha colocado o "keycloak-tema" da versão anterior, apague ele: o keycloak-config substitui.)
+# Os caminhos "./keycloak-theme" partem da pasta onde está o docker-compose.yml.
+services:
+  keycloak:
+    build:
+      context: ./keycloak-theme             # Keycloak 26.0.2 + tela React + extensão do login social
+    image: saga/keycloak:26.0.2-tema
+    container_name: keycloak
+    command: start-dev
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_PASSWORD:-admin}
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+      KC_HOSTNAME_STRICT_HTTPS: "false"
+      # Link "Criar conta" da tela de login -> página de cadastro do seu front React
+      CADASTRO_URL: ${CADASTRO_URL:-http://localhost:5173/cadastro}
+    ports:
+      - "8081:8080"
+    networks:
+      - saga-network
+
+  # Roda uma vez a cada "up" e encerra: espera o realm existir e configura
+  # tela de login + login com Google/Microsoft. Pode rodar quantas vezes quiser.
+  keycloak-config:
+    build:
+      context: ./keycloak-theme
+    image: saga/keycloak:26.0.2-tema         # mesma imagem do keycloak (usa o kcadm.sh dela)
+    container_name: keycloak-config
+    depends_on:
+      - keycloak
+    restart: "no"
+    entrypoint: ["/opt/keycloak/scripts/configurar-realm.sh"]
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-saga-ecommerce}
+      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KEYCLOAK_PASSWORD: ${KEYCLOAK_PASSWORD:-admin}
+      NOME_EXIBIDO: "Saga E-commerce"
+      # Login com Google: vazio = não configura
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # Login com Microsoft (Outlook/Hotmail/Microsoft 365): vazio = não configura
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-common}   # common = qualquer conta Microsoft
+    networks:
+      - saga-network
